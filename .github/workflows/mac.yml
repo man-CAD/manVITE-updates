@@ -1,0 +1,29 @@
+name: manVITE MacBook
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac.yml']
+permissions:
+  contents: write
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test manVITE on macOS
+        run: |
+          echo 'f37f38a204c5ed4aaff72a7dbf637aceb63729fd642ca109aac037b991ec3041  mac-source.tar.gz' | shasum -a 256 -c -
+          tar -xzf mac-source.tar.gz
+          bash build.sh
+      - name: Publish verified DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.15.0 manVITE-*.dmg --repo man-CAD/manVITE-updates
