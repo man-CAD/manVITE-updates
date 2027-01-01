@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-15","macos-15-intel"]' || '["macos-15-intel"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -23,8 +23,23 @@ jobs:
           echo 'f37f38a204c5ed4aaff72a7dbf637aceb63729fd642ca109aac037b991ec3041  mac-source.tar.gz' | shasum -a 256 -c -
           tar -xzf mac-source.tar.gz
           tr -d '\r' < build.sh > mac-build.sh
-          bash mac-build.sh
-      - name: Publish verified DMG
+          if [[ $(uname -m) == x86_64 ]]; then
+            sed '/^ln -s /,$d' mac-build.sh > intel.sh
+            bash intel.sh
+            ditto -c -k --sequesterRsrc --keepParent image/manVITE.app manVITE-Intel.zip
+            ditto -x -k manVITE-Intel.zip verified
+            codesign --verify --deep --strict verified/manVITE.app
+            shasum -a 256 manVITE-Intel.zip
+          else
+            bash mac-build.sh
+          fi
+      - name: Publish missing Mac package
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload v1.15.0 manVITE-*.dmg --repo man-CAD/manVITE-updates
+        run: |
+          files=$(gh release view v1.15.0 --json assets --jq '.assets[].name')
+          for file in manVITE-Apple-Silicon.dmg manVITE-Intel.zip; do
+            if [[ -f $file ]] && ! grep -Fxq "$file" <<< "$files"; then
+              gh release upload v1.15.0 "$file"
+            fi
+          done
