@@ -22,7 +22,8 @@ jobs:
         run: |
           echo 'f37f38a204c5ed4aaff72a7dbf637aceb63729fd642ca109aac037b991ec3041  mac-source.tar.gz' | shasum -a 256 -c -
           tar -xzf mac-source.tar.gz
-          bash build.sh
+          tr -d '\r' < build.sh > mac-build.sh
+          bash mac-build.sh
       - name: Publish verified DMG
         env:
           GH_TOKEN: ${{ github.token }}
